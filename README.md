@@ -192,7 +192,7 @@ En producción, sustituye `sys.stdin` por la lectura de tu broker/cola (Kafka, R
 
 ### Rendimiento y concurrencia
 
-- El índice se construye una sola vez en `TopicFilter.from_topics`; no lo reconstruyas por publicación.
+- Para streaming con la API, crea `TopicFilter.from_topics` una sola vez y reutilízalo. `core.cli.run()` también cachea perezosamente el índice predeterminado (`TOPICS`/`JARGON`) y lo reconstruye si cambia el contenido de esos datos.
 - Matching ~0.04 s por 68 KB (keyword): suficiente para procesar noticias una a una.
 - Python puro + GIL: los threads no escalan para trabajo CPU-bound. Para caudales altos usa un proceso por worker o `ProcessPoolExecutor` (cada worker con su propia instancia del filtro).
 - La entrada ya debe ser texto decodificado; el fallback de codificación (utf-8 → cp1252 → latin-1) que usa el CLI para archivos está en `core/cli.py` y se puede reutilizar en tu integración.
@@ -253,7 +253,7 @@ El matcher exacto se mantiene intacto; sobre él se añaden tres relajaciones qu
 python -m unittest discover -s tests -v
 ```
 
-138 tests en `tests/` cubren normalización y límites de palabra, integridad de `TOPICS`/`JARGON`, indexado/deduplicación, variantes morfológicas, los tres scorers, la fachada `TopicFilter` y el CLI (incluidos tests de integración con los datos reales).
+140 tests en `tests/` cubren normalización y límites de palabra, integridad de `TOPICS`/`JARGON`, indexado/deduplicación, variantes morfológicas, los tres scorers, la fachada `TopicFilter` y el CLI (incluidos tests de integración con los datos reales).
 
 ## Estructura
 
