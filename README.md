@@ -1,4 +1,4 @@
-# topicDetectionTest
+# topic-detection-classic-core
 
 Detección de temas (topic detection) en inglés y español para texto de noticias: dado un texto, identifica cuáles de 8 temas de dominio están presentes y los ordena por relevancia. Pensado para integrarse como **librería** en otro sistema, tanto en procesos por lotes como en **streaming** (cada noticia que llega se analiza y se difunde con sus temas). Basado en un vocabulario de jerga por tema (`jargon_data.py`), con matching robusto de palabras y acrónimos, tres scorers intercambiables y **cero dependencias** (solo stdlib, Python >= 3.10).
 
