@@ -229,6 +229,15 @@ class RealDataIntegrationTests(unittest.TestCase):
             self._ranked_topics("Aumentan los capitales privados"),
         )
 
+    def test_research_degree_matches_curly_apostrophe(self):
+        headlines = (
+            "She earned a Bachelor's Degree in economics",
+            "She earned a Bachelor\u2019s Degree in economics",
+        )
+        for headline in headlines:
+            with self.subTest(headline=headline):
+                self.assertEqual(self._ranked_topics(headline)[0], "research")
+
     def test_empty_text(self):
         self.assertEqual(self.filt.select_top("", k=5), [])
 
