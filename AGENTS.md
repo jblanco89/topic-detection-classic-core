@@ -20,6 +20,7 @@ Guía para agentes que trabajan en este repositorio.
 - `core/ensemble_scorer.py` — `EnsembleTopicScorer` (mezcla ponderada keyword + TF-IDF).
 - `core/topic_filter.py` — `TopicFilter`, fachada pública.
 - `core/cli.py` — CLI + procesamiento por lotes (`python -m core.cli`).
+- `core/__init__.py` — exports de la API pública (`TopicFilter`, scorers, `TopicScore`, `TopicScorer`, `build_index`).
 - `tests/` — suite `unittest`.
 
 ## Convenciones y decisiones de diseño
@@ -55,8 +56,6 @@ Guía para agentes que trabajan en este repositorio.
 - Historia: se arreglaron comas faltantes (~líneas 1300 y 1606) que concatenaban conceptos de dos entradas (`"índice de fuerza relativaexchange"`, `"ética de la IAmodel"`).
 - Bugs de datos residuales corregidos (2026-08): se eliminaron los `Capa`/`Capas` (mayúsculas) que quedaban en `geospatial` tras la limpieza previa —la minúscula se había borrado pero la mayúscula reintroducía `layer`/`layers` vía JARGON— y sus claves JARGON `capa`→`layer`/`Capa`→`Layer`/`capas`→`layers`/`Capas`→`Layers`. Se añadió `Financing`/`Financiación` al tema `financing` (el gerundio faltaba; `Financiación` y su traducción JARGON `Funding` quedan compartidos con `research`, ya que `financiación` también es término de investigación). Verificado con tests de integración (138 tests).
 - Falsos positivos corregidos (revisión @explore de 2026-08): se eliminaron términos genéricos de una palabra que disparaban temas en texto cotidiano. Antes de tocar datos de nuevo, verificar impacto con tests de integración y considerar promocionar a frases en vez de borrar. Los términos eliminados: `near` (forma palabra, se mantiene `NEAR` acrónimo), `model`/`models`/`chatgpt` (ai), `Cell`/`Nature`/`Science`/`study`/`result`/`sample`/`method`/`theory`/`evidence` (+ ES) (research), `long`/`short`/`largo`/`corto`/`sube`/`cae`/`rally`/`drops`/`subida` (cryptocoins), `map`/`mapa`/`mapas`/`maps`/`layer`/`capa`/`capas` (geospatial), `mayor`/`Mayor`/`ABC`/`abc` (spain), y las claves JARGON `alcalde`→`mayor`/`Alcalde`→`Mayor`/`alcaldesa`→`mayor`/`Alcaldesa`→`Mayor`/`abc`→`ABC`. Se conservan las frases (`Long position`, `Mapa topográfico`, `Sample Size`).
-- Copia de seguridad del estado previo: `C:\Users\javie\AppData\Local\Temp\opencode\jargon_data.py.bak` (no hay git).
-
 ## Estado de la revisión @explore
 
 La revisión @explore (2026-08) encontró bugs, code smells y problemas de datos; los fixes se aplicaron y cubren con tests de regresión (138 tests). Resumen:
@@ -72,5 +71,5 @@ La revisión @explore (2026-08) encontró bugs, code smells y problemas de datos
 ### Pendiente (por decisión de diseño, no por bug)
 
 - Rendimiento resuelto en Fase 1c: `scan_text()` tokeniza una vez y `TopicIndex.match(scan)` hace lookup en índice invertido (~40× más rápido; ~0.04 s por 68 KB con keyword vs. ~1 s por 35 KB antes).
-- Fase 2a pendiente: stemming Snowball (EN/ES) en Python puro (aprobado, no implementado aún). Fase 3: embeddings semánticos / zero-shot.
+- Fase 2a (stemming Snowball EN/ES): evaluada y se decidió no implementarla por ahora. La Fase 1a cubre plurales EN/ES y formas verbales EN conservadoras; los ejemplos analizados mostraron riesgos de falsos positivos y sobre-stemming en español. Reconsiderar solo si una evaluación de recall lo justifica. Fase 3 (embeddings/zero-shot) sigue en roadmap, sin iniciar.
 - INFO (no urgentes): `exchange` (minúscula) es el único término de TOPICS sin equivalente en JARGON; constantes mágicas en `core/tfidf_scorer.py` (suavizado IDF); `TopicIndex.topics` ordenado alfabéticamente vs. orden de declaración de TOPICS; el CLI lee rutas arbitrarias del disco (ok para uso local, no para exponer como servicio).
