@@ -103,7 +103,8 @@ TopicFilter.from_topics(TOPICS, JARGON, scorer_factory=EnsembleTopicScorer)
 
 Para que los conteos sean comparables entre fechas, fija el scorer, los umbrales y la versión de los datos:
 
-- Los cambios en `TOPICS`/`JARGON` alteran los **denominadores** de `coverage`. Versiona los datos (constante `DATA_VERSION` o tag) y registra la configuración usada en cada lote.
+- Los cambios en `TOPICS`/`JARGON` alteran los **denominadores** de `coverage`; registra la versión de datos y la configuración de cada lote para comparar series.
+- `jargon_data.DATA_VERSION` es un identificador SHA-256 determinista derivado de `TOPICS` y `JARGON`; `compute_data_version()` permite obtenerlo para diccionarios personalizados. Para incluir metadatos en cada resultado JSON usa `--meta`: contiene versión de datos, scorer, pesos y umbrales. Sin `--meta` se conserva el esquema JSON anterior.
 - `EnsembleTopicScorer` desempata por nombre de tema → ranking reproducible.
 
 ## Caso de uso: streaming de noticias (analizar y difundir)
@@ -211,6 +212,9 @@ python -m core.cli "El Congreso de los Diputados debatió el IVA" --scorer tfidf
 # Salida JSON (por lotes / integración)
 python -m core.cli "El Congreso de los Diputados debatió el IVA" --scorer tfidf --k 2 --json
 
+# JSON con metadatos para registrar resultados estadísticos
+python -m core.cli "Bitcoin y Ethereum" --json --meta --keyword-weight 0.7 --min-count 2
+
 # Archivos de texto (se detectan por extensión)
 python -m core.cli notas.md informe.txt
 
@@ -230,6 +234,7 @@ Get-Content notas.txt | python -m core.cli -
 | `--min-score` | Score mínimo | `0.0` |
 | `--keyword-weight` | Peso del sub-scorer keyword en el ensemble (tfidf = 1 − este) | `0.5` |
 | `--json` | Emitir JSON en vez de texto | off |
+| `--meta` | Añadir versión de datos y configuración por resultado (requiere `--json`) | off |
 
 > En PowerShell usa comillas simples (`'...'`) si el texto contiene `$` (PowerShell interpola `$variable` dentro de comillas dobles).
 
@@ -237,6 +242,7 @@ Get-Content notas.txt | python -m core.cli -
 
 - `TOPICS`: dict `tema → lista de términos` (8 temas, 1.036 términos sin duplicados normalizados dentro de cada tema).
 - `JARGON`: dict ES → EN para enriquecer el índice (910 entradas; se eliminaron 281 entradas totalmente huérfanas). Las 5 traducciones activas que añaden conceptos fuera de `TOPICS` están permitidas explícitamente y cubiertas por tests.
+- `DATA_VERSION`: SHA-256 reproducible del contenido actual de `TOPICS` y `JARGON`; usa `compute_data_version(topics, jargon)` para datos personalizados.
 - **Falsos positivos corregidos**: en 2026-08 se eliminaron términos genéricos de una sola palabra que disparaban temas en texto cotidiano (`near`, `model`, `Cell`/`Nature`/`Science`, `study`, `result`, `map`/`mapa`, `layer`, `long`/`short`/`sube`/`rally`, `mayor`, `ABC`, ...). Se conservan las frases (`Long position`, `Mapa topográfico`, `Sample Size`). Ver AGENTS.md para la lista completa.
 
 ## Matching relajado (Fase 1)
@@ -253,7 +259,7 @@ El matcher exacto se mantiene intacto; sobre él se añaden tres relajaciones qu
 python -m unittest discover -s tests -v
 ```
 
-140 tests en `tests/` cubren normalización y límites de palabra, integridad de `TOPICS`/`JARGON`, indexado/deduplicación, variantes morfológicas, los tres scorers, la fachada `TopicFilter` y el CLI (incluidos tests de integración con los datos reales).
+145 tests en `tests/` cubren normalización y límites de palabra, integridad de `TOPICS`/`JARGON`, indexado/deduplicación, variantes morfológicas, los tres scorers, la fachada `TopicFilter` y el CLI (incluidos tests de integración con los datos reales).
 
 ## Estructura
 
