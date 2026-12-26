@@ -16,6 +16,7 @@ untrusted text cannot inject control bytes into the printed document.
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -46,12 +47,13 @@ def _read_text_file(path: Path) -> str:
     as garbage under strict UTF-8, so try those before giving up.
     """
     raw = path.read_bytes()
-    for encoding in ("utf-8", "cp1252", "latin-1"):
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
         try:
-            return raw.decode(encoding)
+            return raw.decode("cp1252")
         except UnicodeDecodeError:
-            continue
-    return raw.decode("utf-8", errors="replace")
+            return raw.decode("latin-1")
 
 
 def _read_input(item: str) -> Dict[str, str]:
@@ -59,12 +61,32 @@ def _read_input(item: str) -> Dict[str, str]:
     if item == "-":
         return {"source": "<stdin>", "kind": "text", "text": sys.stdin.read()}
     path = Path(item)
-    if _is_text_file(path):
+    try:
+        path_exists = path.exists()
+    except OSError:
+        path_exists = False
+    if path_exists:
+        if not path.is_file():
+            raise ValueError("input path is not a file: %s" % item)
+        if not _is_text_file(path):
+            raise ValueError(
+                "unsupported file extension for %s; supported extensions: %s"
+                % (item, ", ".join(sorted(TEXT_EXTENSIONS)))
+            )
         return {
             "source": str(path),
             "kind": "file",
             "text": _read_text_file(path),
         }
+    is_path_like = (
+        path.suffix.lower() in TEXT_EXTENSIONS
+        or path.is_absolute()
+        or "\\" in item
+        or item.startswith(("./", "../"))
+        or bool(re.fullmatch(r"[^./\\]+\.[A-Za-z0-9]{1,8}", path.name))
+    )
+    if is_path_like:
+        raise FileNotFoundError("input file not found: %s" % item)
     return {"source": "<inline>", "kind": "text", "text": item}
 
 
@@ -89,7 +111,10 @@ def run(
     if jargon is None:
         jargon = JARGON
     index = build_index(topics, jargon)
-    if issubclass(scorer_factory, EnsembleTopicScorer):
+    is_ensemble_class = isinstance(scorer_factory, type) and issubclass(
+        scorer_factory, EnsembleTopicScorer
+    )
+    if is_ensemble_class:
         scorer = EnsembleTopicScorer(
             index,
             keyword_weight=keyword_weight,
@@ -177,6 +202,16 @@ def _format_text(result: Dict) -> str:
     return "\n".join(lines)
 
 
+def _reconfigure_utf8(stream) -> None:
+    reconfigure = getattr(stream, "reconfigure", None)
+    if reconfigure is None:
+        return
+    try:
+        reconfigure(encoding="utf-8")
+    except (OSError, ValueError):
+        pass
+
+
 def main(argv=None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
@@ -188,19 +223,22 @@ def main(argv=None) -> int:
 
     # Windows consoles default to cp1252; force UTF-8 so UTF-8 piped input and
     # non-Latin characters in JSON output survive (see AGENTS.md).
-    sys.stdin.reconfigure(encoding="utf-8")
-    sys.stdout.reconfigure(encoding="utf-8")
+    _reconfigure_utf8(sys.stdin)
+    _reconfigure_utf8(sys.stdout)
 
     factory = SCORER_FACTORIES[args.scorer]
-    results = run(
-        args.inputs,
-        scorer_factory=factory,
-        k=args.k,
-        min_coverage=args.min_coverage,
-        min_count=args.min_count,
-        min_score=args.min_score,
-        keyword_weight=args.keyword_weight,
-    )
+    try:
+        results = run(
+            args.inputs,
+            scorer_factory=factory,
+            k=args.k,
+            min_coverage=args.min_coverage,
+            min_count=args.min_count,
+            min_score=args.min_score,
+            keyword_weight=args.keyword_weight,
+        )
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
 
     if args.json:
         print(json.dumps(results, ensure_ascii=False, indent=2))
