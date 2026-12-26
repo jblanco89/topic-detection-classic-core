@@ -46,7 +46,7 @@ Este repositorio se desarrolló guiado por la skill `text-similarity` (destila 3
 | Winnowing / k-gram / fingerprints / Rabin-Karp | Es detección de plagio documento-vs-documento; aquí se clasifica contra un léxico fijo de 8 temas, no se comparan documentos entre sí. Su mitad útil (Jaccard) sí está aplicada. |
 | KNN + clustering TF-IDF + historial de diálogo | Requiere corpus etiquetado y contexto conversacional. Las noticias son entradas independientes y el diseño es léxico-céntrico (determinista e interpretable). |
 | Stopwords | Inmunes por diseño: el matcher solo busca jerga, las function words jamás matchean; la curación del léxico sustituye a una lista de stopwords. |
-| Stemming Snowball (Fase 2a) | Aprobado pero deliberadamente **no implementado**: el análisis empírico mostró que el algoritmo ES rompe familias (`minería→min`) y reintroduce falsos positivos que la Fase 1a bloquea (`granted→grant`). Se sustituyó por variantes morfológicas conservadoras (Fase 1a). |
+| Stemming Snowball (Fase 2a) | Evaluado y deliberadamente **no implementado por ahora**: el análisis empírico mostró que el algoritmo ES puede romper familias (`minería→min`) y reintroducir falsos positivos que la Fase 1a bloquea (`granted→grant`). Se mantiene el matching aditivo con variantes conservadoras; reconsiderar stemming solo si una medición de recall lo justifica. |
 | Embeddings / zero-shot | Requiere dependencias externas (viola la restricción stdlib-only); queda en el roadmap (Fase 3). |
 
 ## Uso como librería en otro repositorio
