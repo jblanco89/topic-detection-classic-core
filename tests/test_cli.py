@@ -1,9 +1,11 @@
 """Tests for core.cli: argument handling, file/text/stdin inputs, JSON output."""
 
+import io
 import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from core.cli import main, run
 from core.keyword_scorer import KeywordTopicScorer
@@ -17,6 +19,14 @@ class RunFunctionTests(unittest.TestCase):
         self.assertEqual(results[0]["kind"], "text")
         self.assertEqual(results[0]["source"], "<inline>")
         self.assertGreaterEqual(results[0]["topics"][0]["count"], 1)
+
+    def test_inline_text_with_slash_is_not_treated_as_a_path(self):
+        results = run(["US/China tensions raise market concerns"])
+        self.assertEqual(results[0]["kind"], "text")
+
+    def test_inline_text_with_dollar_amount_is_not_treated_as_a_path(self):
+        results = run(["BTC($165.07M)"])
+        self.assertEqual(results[0]["kind"], "text")
 
     def test_file_input(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -37,6 +47,38 @@ class RunFunctionTests(unittest.TestCase):
             results[0]["topics"][0]["matched"],
             ["congreso de los diputados", "iva"],
         )
+
+    def test_file_latin1_encoding_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "legacy.txt"
+            path.write_bytes(b"Bitcoin \x81")
+            results = run([str(path)])
+        self.assertEqual(results[0]["topics"][0]["topic"], "cryptocoins")
+
+    def test_missing_text_file_is_an_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "missing.txt"
+            with self.assertRaises(FileNotFoundError):
+                run([str(path)])
+
+    def test_missing_nested_file_with_unsupported_extension_is_an_error(self):
+        with self.assertRaises(FileNotFoundError):
+            run(["news/archive.csv"])
+
+    def test_existing_unsupported_file_is_an_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "news.csv"
+            path.write_text("Bitcoin", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "unsupported file extension"):
+                run([str(path)])
+
+    def test_scorer_factory_accepts_callable(self):
+        results = run(
+            ["Bitcoin"],
+            scorer_factory=lambda index: KeywordTopicScorer(index),
+            k=1,
+        )
+        self.assertEqual(results[0]["topics"][0]["topic"], "cryptocoins")
 
     def test_keyword_weight_one_keeps_scores_bounded(self):
         results = run(["Bitcoin liquidity"], keyword_weight=1.0)
@@ -60,6 +102,22 @@ class MainTests(unittest.TestCase):
     def test_main_json_output(self):
         code = main(["Bitcoin", "--json"])
         self.assertEqual(code, 0)
+
+    def test_main_handles_streams_without_reconfigure(self):
+        fake_stdin = io.StringIO()
+        fake_stdout = io.StringIO()
+        with patch("core.cli.sys.stdin", fake_stdin), patch(
+            "core.cli.sys.stdout", fake_stdout
+        ):
+            self.assertEqual(main(["Bitcoin", "--json"]), 0)
+        self.assertIn('"topic": "cryptocoins"', fake_stdout.getvalue())
+
+    def test_main_reports_missing_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "missing.txt"
+            with self.assertRaises(SystemExit) as exc:
+                main([str(path)])
+        self.assertEqual(exc.exception.code, 2)
 
     def test_main_rejects_bad_k(self):
         with self.assertRaises(SystemExit):
