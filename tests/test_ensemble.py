@@ -39,6 +39,14 @@ class EnsembleScorerTests(unittest.TestCase):
         scores = ens.score("Bitcoin liquidity exchange inflation")
         self.assertEqual(scores[0].topic, "crypto")
 
+    def test_weights_not_summing_to_one_are_normalized(self):
+        text = "Bitcoin liquidity exchange inflation"
+        default_scores = EnsembleTopicScorer(self.index).score(text)
+        scaled_scores = EnsembleTopicScorer(
+            self.index, keyword_weight=0.25, tfidf_weight=0.25
+        ).score(text)
+        self.assertEqual(scaled_scores, default_scores)
+
     def test_score_within_0_and_1(self):
         ens = EnsembleTopicScorer(self.index)
         scores = ens.score("Bitcoin liquidity")
