@@ -14,7 +14,7 @@ from core.topic_scorer import TopicIndex, TopicScore, TopicScorer
 
 
 class EnsembleTopicScorer(TopicScorer):
-    """Weighted blend of ``KeywordTopicScorer`` and ``TFIDFTopicScorer``."""
+    """Weighted blend of keyword and TF-IDF scores with normalized weights."""
 
     def __init__(
         self,
@@ -26,11 +26,12 @@ class EnsembleTopicScorer(TopicScorer):
             0.0 <= keyword_weight <= 1.0 and 0.0 <= tfidf_weight <= 1.0
         ):
             raise ValueError("keyword_weight and tfidf_weight must be in [0, 1]")
-        if keyword_weight + tfidf_weight <= 0:
+        total_weight = keyword_weight + tfidf_weight
+        if total_weight <= 0:
             raise ValueError("keyword_weight + tfidf_weight must be positive")
         self._index = index
-        self._keyword_weight = keyword_weight
-        self._tfidf_weight = tfidf_weight
+        self._keyword_weight = keyword_weight / total_weight
+        self._tfidf_weight = tfidf_weight / total_weight
         self._keyword = KeywordTopicScorer(index)
         self._tfidf = TFIDFTopicScorer(index)
 
