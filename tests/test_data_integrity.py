@@ -3,7 +3,7 @@
 import unittest
 
 from core.preprocessing import normalize_term
-from jargon_data import JARGON, TOPICS
+from jargon_data import DATA_VERSION, JARGON, TOPICS, compute_data_version
 
 
 ALLOWED_EXTRA_TRANSLATIONS = {
@@ -16,6 +16,16 @@ ALLOWED_EXTRA_TRANSLATIONS = {
 
 
 class TopicDataIntegrityTests(unittest.TestCase):
+    def test_data_version_matches_the_default_data(self):
+        self.assertEqual(DATA_VERSION, compute_data_version(TOPICS, JARGON))
+        self.assertTrue(DATA_VERSION.startswith("sha256:"))
+        reversed_topics = dict(reversed(list(TOPICS.items())))
+        reversed_jargon = dict(reversed(list(JARGON.items())))
+        self.assertEqual(
+            DATA_VERSION,
+            compute_data_version(reversed_topics, reversed_jargon),
+        )
+
     def test_topic_terms_have_no_normalized_duplicates(self):
         for topic, terms in TOPICS.items():
             with self.subTest(topic=topic):

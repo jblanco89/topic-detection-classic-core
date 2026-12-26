@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from jargon_data import JARGON, TOPICS
+from jargon_data import DATA_VERSION, JARGON, TOPICS, compute_data_version
 from core.ensemble_scorer import EnsembleTopicScorer
 from core.keyword_scorer import KeywordTopicScorer
 from core.tfidf_scorer import TFIDFTopicScorer
@@ -36,6 +36,7 @@ SCORER_FACTORIES = {
 TEXT_EXTENSIONS = {".txt", ".md", ".markdown", ".rst", ".adoc"}
 _DEFAULT_INDEX = None
 _DEFAULT_INDEX_SIGNATURE = None
+_DEFAULT_INDEX_DATA_VERSION = DATA_VERSION
 
 
 def _is_text_file(path: Path) -> bool:
@@ -100,12 +101,20 @@ def _default_data_signature() -> tuple:
 
 
 def _get_default_index():
-    global _DEFAULT_INDEX, _DEFAULT_INDEX_SIGNATURE
+    global _DEFAULT_INDEX, _DEFAULT_INDEX_SIGNATURE, _DEFAULT_INDEX_DATA_VERSION
     signature = _default_data_signature()
     if _DEFAULT_INDEX is None or signature != _DEFAULT_INDEX_SIGNATURE:
         _DEFAULT_INDEX = build_index(TOPICS, JARGON)
         _DEFAULT_INDEX_SIGNATURE = signature
+        _DEFAULT_INDEX_DATA_VERSION = compute_data_version(TOPICS, JARGON)
     return _DEFAULT_INDEX
+
+
+def _scorer_name(scorer_factory) -> str:
+    for name, factory in SCORER_FACTORIES.items():
+        if scorer_factory is factory:
+            return name
+    return getattr(scorer_factory, "__name__", type(scorer_factory).__name__)
 
 
 def run(
@@ -118,21 +127,33 @@ def run(
     keyword_weight: float = 0.5,
     topics: Optional[Dict] = None,
     jargon: Optional[Dict] = None,
+    include_meta: bool = False,
 ) -> List[Dict]:
     """Score every input and return a JSON-serializable result list.
 
     Testable core of the CLI: performs no I/O beyond reading input text and
     returns plain dicts so callers can format or assert on them directly. The
     index for the module-level default data is cached and rebuilt if that data
-    changes; custom data gets a fresh index for each call.
+    changes; custom data gets a fresh index for each call. ``include_meta`` adds
+    data version and scorer configuration to each result without changing the
+    default result schema.
     """
-    if topics is None and jargon is None:
+    uses_default_data = topics is None and jargon is None
+    if uses_default_data:
         index = _get_default_index()
+        data_version = _DEFAULT_INDEX_DATA_VERSION
     else:
         if topics is None:
             topics = TOPICS
         if jargon is None:
             jargon = JARGON
+        if include_meta:
+            topics = {
+                topic: tuple(terms)
+                for topic, terms in topics.items()
+            }
+            jargon = dict(jargon)
+            data_version = compute_data_version(topics, jargon)
         index = build_index(topics, jargon)
     is_ensemble_class = isinstance(scorer_factory, type) and issubclass(
         scorer_factory, EnsembleTopicScorer
@@ -146,6 +167,19 @@ def run(
     else:
         scorer = scorer_factory(index)
     filt = TopicFilter(scorer, index)
+    metadata = None
+    if include_meta:
+        is_ensemble = is_ensemble_class
+        metadata = {
+            "data_version": data_version,
+            "scorer": _scorer_name(scorer_factory),
+            "keyword_weight": keyword_weight if is_ensemble else None,
+            "tfidf_weight": 1.0 - keyword_weight if is_ensemble else None,
+            "k": k,
+            "min_coverage": min_coverage,
+            "min_count": min_count,
+            "min_score": min_score,
+        }
 
     results = []
     for item in inputs:
@@ -157,22 +191,23 @@ def run(
             min_count=min_count,
             min_score=min_score,
         )
-        results.append(
-            {
-                "source": source["source"],
-                "kind": source["kind"],
-                "topics": [
-                    {
-                        "topic": s.topic,
-                        "score": round(s.score, 6),
-                        "coverage": round(s.coverage, 6),
-                        "count": s.count,
-                        "matched": list(s.matched_terms),
-                    }
-                    for s in top
-                ],
-            }
-        )
+        result = {
+            "source": source["source"],
+            "kind": source["kind"],
+            "topics": [
+                {
+                    "topic": s.topic,
+                    "score": round(s.score, 6),
+                    "coverage": round(s.coverage, 6),
+                    "count": s.count,
+                    "matched": list(s.matched_terms),
+                }
+                for s in top
+            ],
+        }
+        if metadata is not None:
+            result["meta"] = dict(metadata)
+        results.append(result)
     return results
 
 
@@ -203,6 +238,11 @@ def _build_parser() -> argparse.ArgumentParser:
         help="ensemble: weight of the keyword sub-scorer (tfidf weight = 1 - this)",
     )
     parser.add_argument("--json", action="store_true", help="emit JSON instead of text")
+    parser.add_argument(
+        "--meta",
+        action="store_true",
+        help="include data version and scoring configuration in JSON output",
+    )
     return parser
 
 
@@ -243,6 +283,8 @@ def main(argv=None) -> int:
         parser.error("--k must be >= 1")
     if not 0.0 <= args.keyword_weight <= 1.0:
         parser.error("--keyword-weight must be in [0, 1]")
+    if args.meta and not args.json:
+        parser.error("--meta requires --json")
 
     # Windows consoles default to cp1252; force UTF-8 so UTF-8 piped input and
     # non-Latin characters in JSON output survive (see AGENTS.md).
@@ -259,6 +301,7 @@ def main(argv=None) -> int:
             min_count=args.min_count,
             min_score=args.min_score,
             keyword_weight=args.keyword_weight,
+            include_meta=args.meta,
         )
     except (OSError, ValueError) as exc:
         parser.error(str(exc))

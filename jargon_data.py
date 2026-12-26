@@ -1,3 +1,7 @@
+import hashlib
+import json
+from typing import Iterable, Mapping
+
 JARGON = {
     # === CRYPTOCOINS ===
     "Bitcoin": "Bitcoin",
@@ -1164,3 +1168,24 @@ TOPICS = {
         "Tasa de natalidad", "Urbanisation", "Urbanization", "Urbanización",
     ],
 }
+
+
+def compute_data_version(
+    topics: Mapping[str, Iterable[str]],
+    jargon: Mapping[str, str],
+) -> str:
+    """Return a deterministic SHA-256 identifier for the supplied topic data."""
+    data = {
+        "topics": {topic: list(terms) for topic, terms in topics.items()},
+        "jargon": dict(jargon),
+    }
+    encoded = json.dumps(
+        data,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return "sha256:" + hashlib.sha256(encoded).hexdigest()
+
+
+DATA_VERSION = compute_data_version(TOPICS, JARGON)
