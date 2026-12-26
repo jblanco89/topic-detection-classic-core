@@ -8,15 +8,7 @@ returns ``List[TopicScore]`` is a drop-in replacement behind ``TopicFilter``.
 from dataclasses import dataclass, field
 from typing import Dict, FrozenSet, List, Mapping, Protocol, Tuple
 
-from core.preprocessing import (
-    contains_acronym,
-    contains_word,
-    count_acronym,
-    count_word,
-    normalize_term,
-    scan_text,
-    term_tokens,
-)
+from core.preprocessing import count_word
 
 
 @dataclass(frozen=True)
@@ -55,36 +47,6 @@ class Concept:
     acro_terms: set = field(default_factory=set)
     topics: list = field(default_factory=list)
 
-    def matches(self, folded_text: str, original_text: str) -> bool:
-        for term in self.word_terms:
-            if contains_word(term, folded_text):
-                return True
-        for term in self.acro_terms:
-            if contains_acronym(term, original_text):
-                return True
-        return False
-
-    def count_occurrences(self, folded_text: str, original_text: str) -> int:
-        """Total number of occurrences of this concept in the text.
-
-        Summed across all surface forms (case-insensitive words and case-sensitive
-        acronyms). Used by TF-IDF scoring to build a term-frequency vector.
-
-        An acronym form whose folded spelling already appears in ``word_terms``
-        (e.g. ``NEAR`` where ``near`` is a word form) is skipped: its occurrences
-        were already counted by the case-insensitive word pass, so counting it
-        again would double-count.
-        """
-        total = 0
-        for term in self.word_terms:
-            total += count_word(term, folded_text)
-        for term in self.acro_terms:
-            if normalize_term(term) in self.word_terms:
-                continue
-            total += count_acronym(term, original_text)
-        return total
-
-
 @dataclass(frozen=True)
 class TopicIndex:
     """Prebuilt, normalized view of a TOPICS mapping.
@@ -122,9 +84,9 @@ class TopicIndex:
         """One-pass concept match over a ``TextScan``.
 
         Returns ``(matched keys, per-key occurrence counts)``. Counts sum across
-        all surface forms of a concept (word, acronym and phrase), mirroring the
-        old ``Concept.count_occurrences`` semantics. ``counts`` also includes
-        Phase 1b lowercase-acronym hits so the TF-IDF scorer sees them too.
+        all matching surface forms of a concept (word, acronym and phrase).
+        ``counts`` also includes Phase 1b lowercase-acronym hits so the TF-IDF
+        scorer sees them too.
         """
         matched: set = set()
         counts: Dict[str, int] = {}
