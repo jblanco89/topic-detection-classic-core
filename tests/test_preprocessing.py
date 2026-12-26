@@ -26,6 +26,16 @@ class NormalizeTermTests(unittest.TestCase):
         self.assertEqual(normalize_term("é"), normalize_term("e\u0301"))
 
 
+    def test_normalizes_typographic_apostrophes(self):
+        expected = normalize_term("Bachelor's Degree")
+        for apostrophe in ("\u2018", "\u2019", "\u201b", "\u02bc", "\uff07"):
+            with self.subTest(apostrophe=apostrophe):
+                self.assertEqual(
+                    normalize_term("Bachelor%ss Degree" % apostrophe),
+                    expected,
+                )
+
+
 class IsAcronymTests(unittest.TestCase):
     def test_uppercase_short_tokens_are_acronyms(self):
         self.assertTrue(is_acronym("AI"))

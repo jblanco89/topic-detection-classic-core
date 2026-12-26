@@ -21,6 +21,15 @@ from dataclasses import dataclass
 from typing import FrozenSet, Mapping, Optional, Tuple
 
 _TOKEN_RE = re.compile(r"\w+")
+_APOSTROPHE_TRANSLATION = str.maketrans(
+    {
+        "\u2018": "'",
+        "\u2019": "'",
+        "\u201b": "'",
+        "\u02bc": "'",
+        "\uff07": "'",
+    }
+)
 
 
 def nfc(text: str) -> str:
@@ -35,8 +44,8 @@ def fold_diacritics(text: str) -> str:
 
 
 def normalize_term(term: str) -> str:
-    """Canonical fold for case-insensitive matching: NFC + diacritics + lower."""
-    return fold_diacritics(nfc(term)).lower()
+    """Canonical fold: NFC, diacritics, apostrophe variants and lowercase."""
+    return fold_diacritics(nfc(term)).translate(_APOSTROPHE_TRANSLATION).lower()
 
 
 def is_acronym(term: str) -> bool:
