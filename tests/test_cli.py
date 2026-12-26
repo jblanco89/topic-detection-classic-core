@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from core.cli import main, run
-from core.keyword_scorer import KeywordTopicScorer
+from core.keyword_scorer import KeywordTopicScorer, build_index
 from core.tfidf_scorer import TFIDFTopicScorer
 
 
@@ -19,6 +19,27 @@ class RunFunctionTests(unittest.TestCase):
         self.assertEqual(results[0]["kind"], "text")
         self.assertEqual(results[0]["source"], "<inline>")
         self.assertGreaterEqual(results[0]["topics"][0]["count"], 1)
+
+    def test_default_index_is_cached_between_run_calls(self):
+        with patch("core.cli._DEFAULT_INDEX", None), patch(
+            "core.cli._DEFAULT_INDEX_SIGNATURE", None
+        ), patch("core.cli.build_index", wraps=build_index) as build:
+            run(["Bitcoin"])
+            run(["Ethereum"])
+        self.assertEqual(build.call_count, 1)
+
+    def test_default_index_cache_invalidates_when_data_changes(self):
+        topics = {"custom": ["alpha"]}
+        with patch("core.cli.TOPICS", topics), patch(
+            "core.cli.JARGON", {}
+        ), patch("core.cli._DEFAULT_INDEX", None), patch(
+            "core.cli._DEFAULT_INDEX_SIGNATURE", None
+        ), patch("core.cli.build_index", wraps=build_index) as build:
+            run(["alpha"], scorer_factory=KeywordTopicScorer)
+            topics["custom"].append("beta")
+            results = run(["beta"], scorer_factory=KeywordTopicScorer)
+        self.assertEqual(build.call_count, 2)
+        self.assertEqual(results[0]["topics"][0]["topic"], "custom")
 
     def test_inline_text_with_slash_is_not_treated_as_a_path(self):
         results = run(["US/China tensions raise market concerns"])

@@ -34,6 +34,8 @@ SCORER_FACTORIES = {
 }
 
 TEXT_EXTENSIONS = {".txt", ".md", ".markdown", ".rst", ".adoc"}
+_DEFAULT_INDEX = None
+_DEFAULT_INDEX_SIGNATURE = None
 
 
 def _is_text_file(path: Path) -> bool:
@@ -90,6 +92,22 @@ def _read_input(item: str) -> Dict[str, str]:
     return {"source": "<inline>", "kind": "text", "text": item}
 
 
+def _default_data_signature() -> tuple:
+    return (
+        tuple((topic, tuple(terms)) for topic, terms in TOPICS.items()),
+        tuple(JARGON.items()),
+    )
+
+
+def _get_default_index():
+    global _DEFAULT_INDEX, _DEFAULT_INDEX_SIGNATURE
+    signature = _default_data_signature()
+    if _DEFAULT_INDEX is None or signature != _DEFAULT_INDEX_SIGNATURE:
+        _DEFAULT_INDEX = build_index(TOPICS, JARGON)
+        _DEFAULT_INDEX_SIGNATURE = signature
+    return _DEFAULT_INDEX
+
+
 def run(
     inputs: List[str],
     scorer_factory=EnsembleTopicScorer,
@@ -104,13 +122,18 @@ def run(
     """Score every input and return a JSON-serializable result list.
 
     Testable core of the CLI: performs no I/O beyond reading input text and
-    returns plain dicts so callers can format or assert on them directly.
+    returns plain dicts so callers can format or assert on them directly. The
+    index for the module-level default data is cached and rebuilt if that data
+    changes; custom data gets a fresh index for each call.
     """
-    if topics is None:
-        topics = TOPICS
-    if jargon is None:
-        jargon = JARGON
-    index = build_index(topics, jargon)
+    if topics is None and jargon is None:
+        index = _get_default_index()
+    else:
+        if topics is None:
+            topics = TOPICS
+        if jargon is None:
+            jargon = JARGON
+        index = build_index(topics, jargon)
     is_ensemble_class = isinstance(scorer_factory, type) and issubclass(
         scorer_factory, EnsembleTopicScorer
     )
