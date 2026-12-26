@@ -235,8 +235,8 @@ Get-Content notas.txt | python -m core.cli -
 
 ## Datos (`jargon_data.py`)
 
-- `TOPICS`: dict `tema → lista de términos` (8 temas, ~1.650 términos totales).
-- `JARGON`: dict ES → EN para enriquecer el índice.
+- `TOPICS`: dict `tema → lista de términos` (8 temas, 1.036 términos sin duplicados normalizados dentro de cada tema).
+- `JARGON`: dict ES → EN para enriquecer el índice (910 entradas; se eliminaron 281 entradas totalmente huérfanas). Las 5 traducciones activas que añaden conceptos fuera de `TOPICS` están permitidas explícitamente y cubiertas por tests.
 - **Falsos positivos corregidos**: en 2026-08 se eliminaron términos genéricos de una sola palabra que disparaban temas en texto cotidiano (`near`, `model`, `Cell`/`Nature`/`Science`, `study`, `result`, `map`/`mapa`, `layer`, `long`/`short`/`sube`/`rally`, `mayor`, `ABC`, ...). Se conservan las frases (`Long position`, `Mapa topográfico`, `Sample Size`). Ver AGENTS.md para la lista completa.
 
 ## Matching relajado (Fase 1)
@@ -253,7 +253,7 @@ El matcher exacto se mantiene intacto; sobre él se añaden tres relajaciones qu
 python -m unittest discover -s tests -v
 ```
 
-121 tests en `tests/` cubren normalización y límites de palabra, indexado/deduplicación, variantes morfológicas, los tres scorers, la fachada `TopicFilter` y el CLI (incluidos tests de integración con los datos reales).
+138 tests en `tests/` cubren normalización y límites de palabra, integridad de `TOPICS`/`JARGON`, indexado/deduplicación, variantes morfológicas, los tres scorers, la fachada `TopicFilter` y el CLI (incluidos tests de integración con los datos reales).
 
 ## Estructura
 
