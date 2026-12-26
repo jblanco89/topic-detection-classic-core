@@ -14,8 +14,8 @@ Rules are deliberately conservative:
 * English plurals (``-s``/``-es``/``-ies`` + irregulars) and a few English verb
   forms (``-ed``/``-ing``), plus Spanish plurals (``-s``/``-es``/``-ces``);
 * denylists remove bases whose rule-derived form is a common word with an
-  unrelated meaning (``gas`` -> ``gases``, ``interest`` -> ``interesting``,
-  ``capital`` -> ``capitals``), the main false-positive risk.
+  unrelated meaning (``capital`` -> ``capitals``, ``interest`` ->
+  ``interesting``), the main false-positive risk.
 
 Both rule sets run over every word because the index is bilingual and no
 reliable language tag exists per term; nonsense forms are harmless in practice
@@ -55,10 +55,23 @@ _EN_NO_PLURAL = {
     "bias",
 }
 
+# English bases that should not receive Spanish plural rules because the
+# resulting forms are likely unrelated to the English source term.
+_ES_NO_PLURAL = {
+    "turkey",
+    "jordan",
+    "llama",
+    "prompt",
+    "grant",
+    "bias",
+}
+
 # Bases whose rule-derived verb form is a common word with an unrelated meaning
 # (``market`` -> ``marketing``, ``interest`` -> ``interesting``,
 # ``balanced``/``mastered``/``prompted``/``granted``/``exchanging``/``biased``).
 _EN_NO_VERB = {
+    "gas",
+    "capital",
     "interest",
     "market",
     "bond",
@@ -69,6 +82,10 @@ _EN_NO_VERB = {
     "grant",
     "exchange",
     "bias",
+}
+
+_ES_IRREGULAR_PLURALS = {
+    "gas": {"gases"},
 }
 
 
@@ -110,8 +127,11 @@ def _en_verbs(word: str) -> Set[str]:
 
 
 def _es_plurals(word: str) -> Set[str]:
-    if word in _EN_NO_PLURAL:
+    if word in _ES_NO_PLURAL:
         return set()
+    irregular = _ES_IRREGULAR_PLURALS.get(word)
+    if irregular is not None:
+        return set(irregular)
     if word.endswith(("s", "x")):
         return set()
     if word.endswith("z"):

@@ -223,6 +223,12 @@ class RealDataIntegrationTests(unittest.TestCase):
                     "financing", self._ranked_topics(headline, k=3), msg=headline
                 )
 
+    def test_capital_spanish_plural_matches_financing(self):
+        self.assertIn(
+            "financing",
+            self._ranked_topics("Aumentan los capitales privados"),
+        )
+
     def test_empty_text(self):
         self.assertEqual(self.filt.select_top("", k=5), [])
 

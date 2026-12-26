@@ -39,7 +39,6 @@ class GenerateWordVariantsTests(unittest.TestCase):
         self.assertIn("rating", generate_word_variants("rate"))
 
     def test_no_plural_for_common_ambiguous_bases(self):
-        self.assertNotIn("gases", generate_word_variants("gas"))
         self.assertNotIn("capitals", generate_word_variants("capital"))
         self.assertNotIn("turkeys", generate_word_variants("turkey"))
         self.assertNotIn("jordans", generate_word_variants("jordan"))
@@ -48,7 +47,15 @@ class GenerateWordVariantsTests(unittest.TestCase):
         self.assertNotIn("grants", generate_word_variants("grant"))
         self.assertNotIn("biases", generate_word_variants("bias"))
 
+    def test_spanish_plural_rules_are_independent_of_english_denylist(self):
+        self.assertIn("capitales", generate_word_variants("capital"))
+        self.assertIn("gases", generate_word_variants("gas"))
+
     def test_no_verb_for_common_ambiguous_bases(self):
+        self.assertNotIn("capitaled", generate_word_variants("capital"))
+        self.assertNotIn("capitaling", generate_word_variants("capital"))
+        self.assertNotIn("gased", generate_word_variants("gas"))
+        self.assertNotIn("gasing", generate_word_variants("gas"))
         self.assertNotIn("interesting", generate_word_variants("interest"))
         self.assertNotIn("marketing", generate_word_variants("market"))
         self.assertNotIn("balanced", generate_word_variants("balance"))
