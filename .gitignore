@@ -1,0 +1,16 @@
+# Local environment and generated Python files
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Personal local notes; keep them out of the shared repository
+/notas.md
+
+# Locally installed helper skill, not part of this project's source
+/.agents/skills/book-to-skill/
