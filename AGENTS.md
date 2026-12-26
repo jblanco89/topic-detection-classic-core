@@ -6,7 +6,7 @@ Guía para agentes que trabajan en este repositorio.
 
 - Ejecutar la suite de tests: `python -m unittest discover -s tests -v`
 - Ejecutar el CLI: `python -m core.cli "texto"` (ver README.md para ejemplos)
-- No hay dependencias externas: solo biblioteca estándar (Python >= 3.10). No añadir librerías sin preguntar antes.
+- No hay dependencias externas de ejecución: la aplicación usa solo la biblioteca estándar (Python >= 3.10). `setuptools` se usa solo como backend de build/instalación; no añadir dependencias de ejecución sin preguntar antes.
 - Los tests deben ejecutarse desde la raíz del repositorio para que los imports (`core.*`, `jargon_data`) resuelvan.
 
 ## Estructura

@@ -14,7 +14,7 @@ Detección de temas (topic detection) en inglés y español para texto de notici
 - **Multitema**: una publicación puede activar varios temas a la vez; la API devuelve todos los presentes.
 - **Sin estado**: el filtro no guarda contexto entre llamadas → encaja en pipelines de streaming.
 - **CLI con lotes**: texto inline, stdin o archivos `.txt`/`.md`/`.rst`/`.adoc`; salida legible o JSON.
-- **Sin dependencias**: solo la biblioteca estándar (Python >= 3.10).
+- **Sin dependencias de ejecución**: usa solo la biblioteca estándar (Python >= 3.10); `setuptools` se requiere únicamente para construir e instalar el paquete.
 
 ## Cómo funciona
 
@@ -53,19 +53,23 @@ Este repositorio se desarrolló guiado por la skill `text-similarity` (destila 3
 
 ### Instalación
 
-Sin dependencias externas: copia este repositorio (o añádelo como submódulo/dependencia git) y usa `core.*` y `jargon_data`. Para publicarlo como paquete, añade un `pyproject.toml` mínimo:
+El repositorio incluye `pyproject.toml`; desde su raíz, instala el paquete con:
 
-```toml
-[project]
-name = "topicdetection"
-version = "1.0.0"
-requires-python = ">=3.10"
-
-[tool.setuptools]
-packages = ["core"]
+```powershell
+python -m pip install .
 ```
 
-y `pip install .` (no arrastra dependencias).
+La instalación no añade dependencias de ejecución e incluye tanto `core` como el módulo raíz `jargon_data`. También instala el comando `topic-detection`:
+
+```powershell
+topic-detection "Bitcoin and Ethereum" --json
+```
+
+Desde otro repositorio puedes instalarlo directamente desde GitHub:
+
+```powershell
+python -m pip install "topic-detection-classic-core @ git+https://github.com/jblanco89/topic-detection-classic-core.git"
+```
 
 ### API mínima
 
@@ -260,6 +264,10 @@ python -m unittest discover -s tests -v
 ```
 
 145 tests en `tests/` cubren normalización y límites de palabra, integridad de `TOPICS`/`JARGON`, indexado/deduplicación, variantes morfológicas, los tres scorers, la fachada `TopicFilter` y el CLI (incluidos tests de integración con los datos reales).
+
+## Licencia
+
+El código original, los datos `TOPICS`/`JARGON` y la documentación propia se publican bajo MIT (ver `LICENSE`). Los PDF de artículos de terceros bajo `similarity-texts/` no están cubiertos por esa licencia; consulta los derechos y términos de sus respectivos titulares antes de redistribuirlos.
 
 ## Estructura
 
